@@ -27,7 +27,7 @@ module UnitTests
 
 import Prelude.Compat
 
-import Control.Exception (SomeException, displayException, try)
+import Control.Exception (IOException, SomeException, displayException, try)
 #if MIN_VERSION_base(4,20,0)
 import Control.Exception (someExceptionContext)
 import Control.Exception.Context (displayExceptionContext)
@@ -37,7 +37,8 @@ import Data.Aeson
   ( (.=), (.:), (.:?), (.:!), AesonException(..), FromJSON(..), ToJSON1(..)
   , decode, eitherDecode, eitherDecodeStrict, eitherDecodeStrictText, encode, fromJSON
   , genericParseJSON, genericToEncoding, genericToJSON, object
-  , throwDecode, throwDecode', throwDecodeStrict, throwDecodeStrict', throwDecodeStrictText
+  , throwDecode, throwDecode', throwDecodeFileStrict, throwDecodeFileStrict'
+  , throwDecodeStrict, throwDecodeStrict', throwDecodeStrictText
   , withEmbeddedJSON, withObject )
 import Data.Aeson.Types (JSONPathElement(..), formatError)
 import Data.Aeson.QQ.Simple (aesonQQ)
@@ -619,6 +620,19 @@ throwDecodeTests = testGroup "throwDecode"
           assertBool ("Expected throwDecode call site in backtrace:\n" ++ ctx)
             ("throwDecode" `isInfixOf` ctx && "tests/UnitTests.hs" `isInfixOf` ctx)
 #endif
+  , testCase "HasCallStack preserved on throwDecodeFileStrict" $ do
+      res <- try (throwDecodeFileStrict "aeson.cabal" :: IO Value)
+      case res of
+        Right v -> assertFailure ("Expected exception, got " ++ show v)
+        Left (e :: SomeException) -> do
+#if MIN_VERSION_base(4,20,0)
+          let ctx = displayExceptionContext (someExceptionContext e)
+          assertBool ("Expected throwDecodeFileStrict call site in backtrace:\n" ++ ctx)
+            ("throwDecodeFileStrict" `isInfixOf` ctx && "tests/UnitTests.hs" `isInfixOf` ctx)
+#else
+          let _ = e
+          return ()
+#endif
   , testCase "throwDecode variants throw AesonException" $ do
       let expectAeson :: IO Int -> Assertion
           expectAeson act = do
@@ -631,6 +645,20 @@ throwDecodeTests = testGroup "throwDecode"
       expectAeson (throwDecodeStrict "bad")
       expectAeson (throwDecodeStrict' "bad")
       expectAeson (throwDecodeStrictText "bad")
+  , testCase "throwDecodeFileStrict valid file" $ do
+      v <- throwDecodeFileStrict "benchmarks/json-data/example.json" :: IO Value
+      v' <- throwDecodeFileStrict' "benchmarks/json-data/example.json" :: IO Value
+      assertEqual "throwDecodeFileStrict == throwDecodeFileStrict'" v v'
+  , testCase "throwDecodeFileStrict invalid JSON throws AesonException" $ do
+      r <- try (throwDecodeFileStrict "aeson.cabal" :: IO Value)
+      case r of
+        Left (AesonException _) -> return ()
+        Right v -> assertFailure ("Expected AesonException, got " ++ show v)
+  , testCase "throwDecodeFileStrict missing file throws IOException" $ do
+      r <- try (throwDecodeFileStrict "nonexistent-file-for-aeson-test.json" :: IO Value)
+      case r of
+        Left (_ :: IOException) -> return ()
+        Right v -> assertFailure ("Expected IOException, got " ++ show v)
   ]
 
 keyMapTextConversions :: TestTree

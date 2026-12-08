@@ -62,9 +62,11 @@ module Data.Aeson
     , AesonException (..)
     , throwDecode
     , throwDecodeStrict
+    , throwDecodeFileStrict
     , throwDecodeStrictText
     , throwDecode'
     , throwDecodeStrict'
+    , throwDecodeFileStrict'
     -- * Core JSON types
     , Value(..)
     , Encoding
@@ -297,6 +299,27 @@ throwDecode' = throwDecode
 throwDecodeStrict' :: forall a m. (HasCallStack, FromJSON a, MonadThrow m) => B.ByteString -> m a
 throwDecodeStrict' = throwDecodeStrict
 {-# INLINE throwDecodeStrict' #-}
+
+-- | Like 'decodeFileStrict' but throws an 'AesonException' when decoding fails.
+--
+-- Throws an exception when the file cannot be accessed
+-- (e.g., it is missing or permissions are invalid).
+-- This function uses 'Data.ByteString.readFile' without handling
+-- any of its exceptions.
+throwDecodeFileStrict :: (HasCallStack, FromJSON a) => FilePath -> IO a
+throwDecodeFileStrict fp = B.readFile fp >>= throwDecodeStrict
+
+-- | Like 'decodeFileStrict'' but throws an 'AesonException' when decoding fails.
+--
+-- Throws an exception when the file cannot be accessed
+-- (e.g., it is missing or permissions are invalid).
+-- This function uses 'Data.ByteString.readFile' without handling
+-- any of its exceptions.
+--
+-- Alias for 'throwDecodeFileStrict'.
+throwDecodeFileStrict' :: (HasCallStack, FromJSON a) => FilePath -> IO a
+throwDecodeFileStrict' = throwDecodeFileStrict
+{-# INLINE throwDecodeFileStrict' #-}
 
 -- $use
 --
