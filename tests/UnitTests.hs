@@ -537,6 +537,25 @@ veryBigExponent = do
   assertEqual "Reject very negative exponent even in Value (Strict Text)"
     smallErr (eitherDecodeStrictText small)
 
+veryBigExponentKey :: Assertion
+veryBigExponentKey = do
+  let bigKey = "1e" ++ show (toInteger (maxBound :: Int) + 1)
+      wrapKey = "1e" ++ show ((2 :: Integer) ^ (64 :: Int) + 1)
+      smallKey = "1.1e" ++ show (toInteger (minBound :: Int))
+      mkObj k = fromString ("{\"" ++ k ++ "\": null}") :: L.ByteString
+  assertEqual "Reject overflowing Int key exponent"
+    (Left ("Error in $['" ++ wrapKey ++ "']: parsing Int failed, Scientific notation with exponent too large"))
+    (eitherDecode (mkObj wrapKey) :: Either String (HashMap Int Value))
+  assertEqual "Reject overflowing Integer key exponent"
+    (Left ("Error in $['" ++ bigKey ++ "']: parsing Integer failed, Scientific notation with exponent too large"))
+    (eitherDecode (mkObj bigKey) :: Either String (HashMap Integer Value))
+  assertEqual "Reject overflowing Nano key exponent"
+    (Left ("Error in $['" ++ bigKey ++ "']: parsing Fixed failed, Scientific notation with exponent too large"))
+    (eitherDecode (mkObj bigKey) :: Either String (HashMap Nano Value))
+  assertEqual "Reject underflowing Nano key exponent"
+    (Left ("Error in $['" ++ smallKey ++ "']: parsing Fixed failed, Scientific notation with exponent too small"))
+    (eitherDecode (mkObj smallKey) :: Either String (HashMap Nano Value))
+
 -------------------------------------------------------------------------------
 -- Tests trees
 -------------------------------------------------------------------------------
@@ -593,6 +612,7 @@ tests = testGroup "unit" [
   , testCase "Big integer key decoding" bigIntegerKeyDecoding
   , testCase "Big natural key decoding" bigNaturalKeyDecoding
   , testCase "Very big exponent" veryBigExponent
+  , testCase "Very big exponent (FromJSONKey)" veryBigExponentKey
   , testGroup "QQ.Simple"
     [ testCase "example" $
       assertEqual "" (object ["foo" .= True]) [aesonQQ| {"foo": true } |]
