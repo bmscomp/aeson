@@ -418,6 +418,16 @@ throwDecodeFileStrict' = throwDecodeFileStrict
 -- > >>> encode (Person {name = "Joe", age = 12})
 -- > "{\"name\":\"Joe\",\"age\":12}"
 --
+-- Object field names have type 'Data.Aeson.Key.Key'. String literals work
+-- automatically when @OverloadedStrings@ is enabled; for dynamic keys computed
+-- at runtime (such as a 'Data.Text.Text' value), convert them with
+-- 'Data.Aeson.Key.fromText' (or 'Data.Aeson.Key.fromString'):
+--
+-- > import qualified Data.Aeson.Key as Key
+-- >
+-- > lookupField :: Text -> Object -> Parser Value
+-- > lookupField fieldName obj = obj .: Key.fromText fieldName
+--
 -- There are predefined 'FromJSON' and 'ToJSON' instances for many
 -- types. Here's an example using lists and 'Int's:
 --
