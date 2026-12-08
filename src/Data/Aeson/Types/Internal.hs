@@ -723,7 +723,12 @@ data Options = Options
       -- ^ If 'True' the constructors of a datatype, with /all/
       -- nullary constructors, will be encoded to just a string with
       -- the constructor tag. If 'False' the encoding will always
-      -- follow the `sumEncoding`.
+      -- follow the 'sumEncoding'.
+      --
+      -- /Note:/ Because this only applies when /all/ constructors are nullary,
+      -- adding a non-nullary constructor to an all-nullary sum type will
+      -- change the encoding of all existing constructors from strings to
+      -- 'sumEncoding'.
     , omitNothingFields :: Bool
       -- ^ If 'True', record fields with a 'Nothing' value will be
       -- omitted from the resulting object. If 'False', the resulting
@@ -734,11 +739,11 @@ data Options = Options
       --
       -- Note that this /does not/ affect parsing: 'Maybe' fields are
       -- optional regardless of the value of 'omitNothingFields'.
-      -- 'allowOmittedFieds' controls parsing behavior.
+      -- 'allowOmittedFields' controls parsing behavior.
     , allowOmittedFields :: Bool
       -- ^ If 'True', missing fields of a record will be filled
       -- with 'Data.Aeson.FromJSON.omittedField' values (if they are 'Just').
-      -- If 'False', all fields will required to present in the record object.
+      -- If 'False', all fields will be required to be present in the record object.
     , sumEncoding :: SumEncoding
       -- ^ Specifies how to encode constructors of a sum datatype.
     , unwrapUnaryRecords :: Bool
