@@ -44,9 +44,8 @@ module Data.Aeson.Parser.Internal
     , unescapeText
     ) where
 
-import Control.Applicative ((<|>))
 import Control.Monad (when, void)
-import Data.Attoparsec.ByteString.Char8 (Parser, char, decimal, endOfInput, isDigit_w8, signed, string)
+import Data.Attoparsec.ByteString.Char8 (Parser, char, endOfInput, isDigit_w8, string)
 import Data.Function (fix)
 import Data.Functor (($>))
 import Data.Integer.Conversion (byteStringToInteger)
@@ -333,15 +332,19 @@ jstring_ = do
 jstringSlow :: B.ByteString -> Parser Text
 {-# INLINE jstringSlow #-}
 jstringSlow s' = do
-  s <- A.scan startState go <* A.anyWord8
-  case unescapeText (B.append s' s) of
-    Right r  -> return r
-    Left err -> fail $ show err
+  s <- A.scan startState go
+  w <- A.anyWord8
+  if w /= W8.DOUBLE_QUOTE
+    then fail "unescaped control character"
+    else case unescapeText (B.append s' s) of
+      Right r  -> return r
+      Left err -> fail $ show err
  where
     startState                = False
     go a c
-      | a                     = Just False
+      | a                     = if c < 0x20 then Nothing else Just False
       | c == W8.DOUBLE_QUOTE  = Nothing
+      | c < 0x20              = Nothing
       | otherwise = let a' = c == W8.BACKSLASH
                     in Just a'
 
@@ -475,7 +478,22 @@ scientific = do
   let !signedCoeff | positive  =  c
                    | otherwise = -c
 
-  (A.satisfy (\ex -> case ex of W8.LOWER_E -> True; W8.UPPER_E -> True; _ -> False) *>
-      fmap (Sci.scientific signedCoeff . (e +)) (signed decimal)) <|>
-    return (Sci.scientific signedCoeff    e)
+  me <- A.peekWord8
+  case me of
+    Just ex | ex == W8.LOWER_E || ex == W8.UPPER_E -> do
+      void A.anyWord8
+      expSign <- A.peekWord8'
+      let !expNeg = expSign == W8.HYPHEN
+      when (expSign == W8.PLUS || expSign == W8.HYPHEN) $
+        void A.anyWord8
+      expDigits <- A.takeWhile1 isDigit_w8
+      let !exp10' = byteStringToInteger expDigits
+      if expNeg
+        then if exp10' <= - toInteger (minBound - e)
+             then return (Sci.scientific signedCoeff (e - fromInteger exp10'))
+             else fail "Scientific notation with exponent too small"
+        else if exp10' <= toInteger (maxBound :: Int)
+             then return (Sci.scientific signedCoeff (e + fromInteger exp10'))
+             else fail "Scientific notation with exponent too large"
+    _ -> return (Sci.scientific signedCoeff e)
 {-# INLINE scientific #-}
