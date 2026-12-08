@@ -93,6 +93,10 @@ Fix a DoS vulnerability caused by parsing large numbers (advisory [HSEC-2026-000
   These control which fields can be omitted.
   The `.:?=`, `.:!=` and `.?=` operators were added to make use of these new members.
 
+  `KeyValue` gained a second type parameter `e` (`class KeyValue e kv | kv -> e`)
+  and a new method `explicitToField :: (v -> e) -> Key -> v -> kv`, along with
+  the new `KeyValueOmit e kv` subclass providing `(.?=)` and `explicitToFieldOmit`.
+
   GHC.Generics and Template Haskell deriving has been updated accordingly.
   Note: They behave as the parsers have been written with `.:!=`, i.e.
   if the field value is `null` it's passed to the underlying parser.
