@@ -800,6 +800,13 @@ data SumEncoding =
     -- 'constructorTagModifier'). Having a nullary constructor alongside a
     -- single field constructor that encodes to a string leads to ambiguity.
     --
+    -- /Note:/ When 'allowOmittedFields' is 'True' (the default), omitted
+    -- 'Maybe' (and other omittable) record fields decode to their
+    -- 'Data.Aeson.Types.omittedField' value (e.g. 'Nothing'). Consequently,
+    -- if an earlier constructor's required (non-omittable) fields are a
+    -- subset of a later constructor's fields, the earlier constructor will
+    -- match first.
+    --
     -- /Note:/ Only the last error is kept when decoding, so in the case of
     -- malformed JSON, only an error for the last constructor will be reported.
   | ObjectWithSingleField
