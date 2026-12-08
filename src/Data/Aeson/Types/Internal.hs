@@ -569,11 +569,14 @@ emptyObject :: Value
 emptyObject = Object KM.empty
 
 -- | Run a 'Parser'.
+--
+-- Note that 'parse' discards 'JSONPath' information from error messages.
+-- Use 'iparse' or 'parseEither' if you want the error location included.
 parse :: (a -> Parser b) -> a -> Result b
 parse m v = runParser (m v) [] (const Error) Success
 {-# INLINE parse #-}
 
--- | Run a 'Parser'.
+-- | Run a 'Parser', preserving the 'JSONPath' on failure.
 iparse :: (a -> Parser b) -> a -> IResult b
 iparse m v = runParser (m v) [] IError ISuccess
 {-# INLINE iparse #-}
@@ -584,7 +587,8 @@ parseMaybe m v = runParser (m v) [] (\_ _ -> Nothing) Just
 {-# INLINE parseMaybe #-}
 
 -- | Run a 'Parser' with an 'Either' result type.  If the parse fails,
--- the 'Left' payload will contain an error message.
+-- the 'Left' payload will contain an error message annotated with the
+-- 'JSONPath' where the failure occurred (formatted via 'formatError').
 parseEither :: (a -> Parser b) -> a -> Either String b
 parseEither m v = runParser (m v) [] onError Right
   where onError path msg = Left (formatError path msg)

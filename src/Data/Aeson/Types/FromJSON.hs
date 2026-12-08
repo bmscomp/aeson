@@ -844,10 +844,16 @@ withEmbeddedJSON _ innerParser (String txt) =
 withEmbeddedJSON name _ v = prependContext name (typeMismatch "String" v)
 
 -- | Convert a value from JSON, failing if the types do not match.
+--
+-- Note that this uses 'parse' and drops 'JSONPath' information on failure.
+-- Use 'ifromJSON' (or @'parseEither' 'parseJSON'@) if you need error messages
+-- with path information.
 fromJSON :: (FromJSON a) => Value -> Result a
 fromJSON = parse parseJSON
 
 -- | Convert a value from JSON, failing if the types do not match.
+--
+-- Unlike 'fromJSON', this preserves the 'JSONPath' where a failure occurred.
 ifromJSON :: (FromJSON a) => Value -> IResult a
 ifromJSON = iparse parseJSON
 
@@ -999,11 +1005,9 @@ type ConName = String
 contextType :: TypeName -> Parser a -> Parser a
 contextType = prependContext
 
--- | Add the tagKey that will be looked up while building an ADT
--- | Produce the error equivalent to
--- | Left "Error in $: parsing T failed, expected an object with keys "tag" and
--- | "contents", where "tag" i-- |s associated to one of ["Foo", "Bar"],
--- | The parser returned error was: could not find key "tag"
+-- | Add the tagKey that will be looked up while building an ADT.
+-- Produce the error equivalent to
+-- @Left "Error in $: parsing T failed, expected an object with keys \"tag\" and \"contents\", where \"tag\" is associated to one of [\"Foo\", \"Bar\"], ..."@.
 contextTag :: Key -> [String] -> Parser a -> Parser a
 contextTag tagKey cnames = prependFailure
   ("expected Object with key \"" ++ Key.toString tagKey ++ "\"" ++
