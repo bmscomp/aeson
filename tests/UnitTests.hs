@@ -27,8 +27,18 @@ module UnitTests
 
 import Prelude.Compat
 
+import Control.Exception (SomeException, displayException, try)
+#if MIN_VERSION_base(4,20,0)
+import Control.Exception (someExceptionContext)
+import Control.Exception.Context (displayExceptionContext)
+#endif
 import Control.Monad (forM, forM_, when)
-import Data.Aeson ((.=), (.:), (.:?), (.:!), FromJSON(..), ToJSON1(..), decode, eitherDecode, eitherDecodeStrict, encode, fromJSON, genericParseJSON, genericToEncoding, genericToJSON, object, withObject, withEmbeddedJSON, eitherDecodeStrictText)
+import Data.Aeson
+  ( (.=), (.:), (.:?), (.:!), AesonException(..), FromJSON(..), ToJSON1(..)
+  , decode, eitherDecode, eitherDecodeStrict, eitherDecodeStrictText, encode, fromJSON
+  , genericParseJSON, genericToEncoding, genericToJSON, object
+  , throwDecode, throwDecode', throwDecodeStrict, throwDecodeStrict', throwDecodeStrictText
+  , withEmbeddedJSON, withObject )
 import Data.Aeson.Types (JSONPathElement(..), formatError)
 import Data.Aeson.QQ.Simple (aesonQQ)
 import Data.Aeson.TH (deriveJSON, deriveToJSON, deriveToJSON1)
@@ -41,7 +51,7 @@ import Data.Char (toUpper, GeneralCategory(Control,Surrogate), generalCategory)
 import Data.Fixed (Nano)
 import Data.HashMap.Strict (HashMap)
 import Data.Kind (Type)
-import Data.List (isSuffixOf)
+import Data.List (isInfixOf, isSuffixOf)
 import Data.Scientific (Scientific, scientific)
 import Data.String (IsString, fromString)
 import Data.Text (Text)
@@ -52,7 +62,7 @@ import GHC.Generics.Generically (Generically (..))
 import Instances ()
 import Numeric.Natural (Natural)
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (Assertion, assertFailure, assertEqual, testCase)
+import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, assertEqual, testCase)
 import Test.Tasty.QuickCheck (testProperty)
 import Text.Printf (printf)
 import qualified Data.Aeson.Key as Key
@@ -593,6 +603,36 @@ bomErrorMessages = do
     (Left "Unexpected BOM (byte order mark, U+FEFF), expecting JSON value" :: Either String Value)
     (eitherDecodeStrictText (T.pack "\xfeff{}"))
 
+throwDecodeTests :: TestTree
+throwDecodeTests = testGroup "throwDecode"
+  [ testCase "HasCallStack preserved on throwDecode" $ do
+      let callSiteHelper :: IO Int
+          callSiteHelper = throwDecode "nll"
+      res <- try callSiteHelper
+      case res of
+        Right v -> assertFailure ("Expected exception, got " ++ show v)
+        Left (e :: SomeException) -> do
+          let msg = displayException e
+          assertBool ("Expected aeson error in: " ++ msg) ("Unexpected" `isInfixOf` msg)
+#if MIN_VERSION_base(4,20,0)
+          let ctx = displayExceptionContext (someExceptionContext e)
+          assertBool ("Expected throwDecode call site in backtrace:\n" ++ ctx)
+            ("throwDecode" `isInfixOf` ctx && "tests/UnitTests.hs" `isInfixOf` ctx)
+#endif
+  , testCase "throwDecode variants throw AesonException" $ do
+      let expectAeson :: IO Int -> Assertion
+          expectAeson act = do
+            r <- try act
+            case r of
+              Left (AesonException _) -> return ()
+              Right v -> assertFailure ("Expected AesonException, got " ++ show v)
+      expectAeson (throwDecode "bad")
+      expectAeson (throwDecode' "bad")
+      expectAeson (throwDecodeStrict "bad")
+      expectAeson (throwDecodeStrict' "bad")
+      expectAeson (throwDecodeStrictText "bad")
+  ]
+
 keyMapTextConversions :: TestTree
 keyMapTextConversions = testGroup "KeyMap text conversions (#1086)"
   [ testProperty "toMapText / fromMapText" $ \(kvs :: [(Text, Int)]) ->
@@ -667,6 +707,7 @@ tests = testGroup "unit" [
   , testCase "Very big exponent" veryBigExponent
   , testCase "Very big exponent (FromJSONKey)" veryBigExponentKey
   , testCase "BOM error messages (#1082)" bomErrorMessages
+  , throwDecodeTests
   , keyMapTextConversions
   , testGroup "QQ.Simple"
     [ testCase "example" $

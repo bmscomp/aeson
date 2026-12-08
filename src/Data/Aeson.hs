@@ -169,6 +169,7 @@ module Data.Aeson
     ) where
 
 import Control.Monad.Catch (MonadThrow (..))
+import GHC.Stack (HasCallStack)
 import Data.Aeson.Types.FromJSON (parseIndexedJSON)
 import Data.Aeson.Encoding (encodingToLazyByteString)
 import Data.Aeson.Types
@@ -283,7 +284,7 @@ eitherDecodeFileStrict' = eitherDecodeFileStrict
 --
 -- @since 2.1.2.0
 --
-throwDecode' :: forall a m. (FromJSON a, MonadThrow m) => L.ByteString -> m a
+throwDecode' :: forall a m. (HasCallStack, FromJSON a, MonadThrow m) => L.ByteString -> m a
 throwDecode' = throwDecode
 {-# INLINE throwDecode' #-}
 
@@ -293,7 +294,7 @@ throwDecode' = throwDecode
 --
 -- @since 2.1.2.0
 --
-throwDecodeStrict' :: forall a m. (FromJSON a, MonadThrow m) => B.ByteString -> m a
+throwDecodeStrict' :: forall a m. (HasCallStack, FromJSON a, MonadThrow m) => B.ByteString -> m a
 throwDecodeStrict' = throwDecodeStrict
 {-# INLINE throwDecodeStrict' #-}
 
