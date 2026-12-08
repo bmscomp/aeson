@@ -463,16 +463,19 @@ instance value ~ Value => KeyValueOmit Value (KM.KeyMap value) where
 --   Simple sum types are a final case worth considering. Suppose we have:
 --
 --   > data Color = Red | Green | Blue
---   >   deriving (Show,Read,Eq,Ord)
+--   >   deriving (Show,Read,Eq,Ord,Generic)
 --
 --   It is possible to get the 'ToJSONKey' instance for free as we did
 --   with @Foo@. However, in this case, we have a natural way to go to
 --   and from 'Text' that does not require any escape sequences. So
 --   'ToJSONKeyText' can be used instead of 'ToJSONKeyValue' to encode maps
 --   as objects instead of arrays of pairs. This instance may be
---   implemented using generics as follows:
+--   implemented using generics as follows (note that a 'ToJSON' instance is
+--   required by the default implementation of 'toJSONKeyList'):
 --
 -- @
+-- instance 'ToJSON' Color
+--
 -- instance 'ToJSONKey' Color where
 --   'toJSONKey' = 'genericToJSONKey' 'defaultJSONKeyOptions'
 -- @
@@ -573,7 +576,7 @@ contramapToJSONKeyFunction h x = case x of
     ToJSONKeyText  f g -> ToJSONKeyText (f . h) (g . h)
     ToJSONKeyValue f g -> ToJSONKeyValue (f . h) (g . h)
 
--- 'toJSONKey' for 'Generic' types.
+-- | 'toJSONKey' for 'Generic' types.
 -- Deriving is supported for enumeration types, i.e. the sums of nullary
 -- constructors. The names of constructors will be used as keys for JSON
 -- objects.
@@ -582,9 +585,14 @@ contramapToJSONKeyFunction h x = case x of
 --
 -- === __Example__
 --
+-- Note that a 'ToJSON' instance is required by the default implementation of
+-- 'toJSONKeyList'.
+--
 -- @
 -- data Color = Red | Green | Blue
 --   deriving 'Generic'
+--
+-- instance 'ToJSON' Color
 --
 -- instance 'ToJSONKey' Color where
 --   'toJSONKey' = 'genericToJSONKey' 'defaultJSONKeyOptions'

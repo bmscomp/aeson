@@ -423,11 +423,14 @@ instance (Generic a, GFromJSON Zero (Rep a)) => FromJSON (Generically a) where
 --   >   deriving (Eq,Ord,Hashable,FromJSONKey)
 --
 --   If you have a sum of nullary constructors, you may use the generic
---   implementation:
+--   implementation (note that a 'FromJSON' instance is required by the
+--   default implementation of 'fromJSONKeyList'):
 --
 -- @
 -- data Color = Red | Green | Blue
---   deriving Generic
+--   deriving 'Generic'
+--
+-- instance 'FromJSON' Color
 --
 -- instance 'FromJSONKey' Color where
 --   'fromJSONKey' = 'genericFromJSONKey' 'defaultJSONKeyOptions'
@@ -503,9 +506,14 @@ mapFromJSONKeyFunction = fmap
 --
 -- === __Example__
 --
+-- Note that a 'FromJSON' instance is required by the default implementation of
+-- 'fromJSONKeyList'.
+--
 -- @
 -- data Color = Red | Green | Blue
 --   deriving 'Generic'
+--
+-- instance 'FromJSON' Color
 --
 -- instance 'FromJSONKey' Color where
 --   'fromJSONKey' = 'genericFromJSONKey' 'defaultJSONKeyOptions'
