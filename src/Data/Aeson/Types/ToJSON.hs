@@ -80,7 +80,6 @@ import Data.Functor.Product (Product(..))
 import Data.Functor.Sum (Sum(..))
 import Data.Functor.These (These1 (..))
 import Data.Kind (Type)
-import Data.List (intersperse)
 import Data.List.NonEmpty (NonEmpty(..))
 import Data.Maybe (isNothing)
 import Data.Ord (Down (..))
@@ -100,7 +99,7 @@ import Foreign.Storable (Storable)
 import Foreign.C.Types (CTime (..))
 import GHC.Generics
 import qualified Data.Aeson.Encoding as E
-import qualified Data.Aeson.Encoding.Internal as E (InArray, comma, econcat, retagEncoding, key)
+import qualified Data.Aeson.Encoding.Internal as E (InArray, retagEncoding, key)
 import qualified Data.ByteString.Lazy as L
 import qualified Data.DList as DList
 import qualified Data.DList.DNonEmpty as DNE
@@ -1257,10 +1256,6 @@ class EncodeProduct arity f where
 instance ( EncodeProduct    arity a
          , EncodeProduct    arity b
          ) => EncodeProduct arity (a :*: b) where
-    encodeProduct opts targs (a :*: b) | omitNothingFields opts =
-        E.econcat $ intersperse E.comma $
-        filter (not . E.nullEncoding)
-        [encodeProduct opts targs a, encodeProduct opts targs b]
     encodeProduct opts targs (a :*: b) =
       encodeProduct opts targs a >*<
       encodeProduct opts targs b
