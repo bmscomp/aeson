@@ -865,6 +865,7 @@ instance ( WriteProduct arity a, WriteProduct arity b
 
 instance ( ToJSON1 f
          , GToJSON' Value One g
+         , GOmitToJSON One g
          ) => GToJSON' Value One (f :.: g)
   where
     -- If an occurrence of the last type parameter is nested inside two
@@ -872,7 +873,7 @@ instance ( ToJSON1 f
     -- instance to generically encode the innermost type:
     gToJSON opts targs =
       let gtj = gToJSON opts targs in
-      liftToJSON (const False) gtj (listValue gtj) . unComp1
+      liftToJSON (gOmitField targs) gtj (listValue gtj) . unComp1
     {-# INLINE gToJSON #-}
 
 --------------------------------------------------------------------------------
@@ -912,6 +913,7 @@ instance ( EncodeProduct  arity a
 
 instance ( ToJSON1 f
          , GToJSON' Encoding One g
+         , GOmitToJSON One g
          ) => GToJSON' Encoding One (f :.: g)
   where
     -- If an occurrence of the last type parameter is nested inside two
@@ -919,7 +921,7 @@ instance ( ToJSON1 f
     -- instance to generically encode the innermost type:
     gToJSON opts targs =
       let gte = gToJSON opts targs in
-      liftToEncoding (const False) gte (listEncoding gte) . unComp1
+      liftToEncoding (gOmitField targs) gte (listEncoding gte) . unComp1
     {-# INLINE gToJSON #-}
 
 --------------------------------------------------------------------------------
@@ -1169,54 +1171,44 @@ instance ( Monoid pairs
         pairsOf = recordToPairs opts targs
     {-# INLINE recordToPairs #-}
 
+class GOmitToJSON arity f where
+    gOmitField :: ToArgs enc arity a -> f a -> Bool
+
+instance ToJSON t => GOmitToJSON arity (K1 i t) where
+    gOmitField _ = omitField . unK1
+    {-# INLINE gOmitField #-}
+
+instance ToJSON1 f => GOmitToJSON One (Rec1 f) where
+    gOmitField (To1Args o _ _) = liftOmitField o . unRec1
+    {-# INLINE gOmitField #-}
+
+instance GOmitToJSON One Par1 where
+    gOmitField (To1Args o _ _) = o . unPar1
+    {-# INLINE gOmitField #-}
+
+instance (ToJSON1 f, GOmitToJSON One g) => GOmitToJSON One (f :.: g) where
+    gOmitField targs = liftOmitField (gOmitField targs) . unComp1
+    {-# INLINE gOmitField #-}
+
+instance GOmitToJSON arity f => GOmitToJSON arity (M1 i c f) where
+    gOmitField targs = gOmitField targs . unM1
+    {-# INLINE gOmitField #-}
+
 instance ( Selector s
-         , GToJSON' enc arity (K1 i t)
+         , GToJSON' enc arity a
+         , GOmitToJSON arity a
          , KeyValuePair enc pairs
-         , ToJSON t
-         ) => RecordToPairs enc pairs arity (S1 s (K1 i t))
+         ) => RecordToPairs enc pairs arity (S1 s a)
   where
     recordToPairs opts targs m1
       | omitNothingFields opts
-      , omitField (unK1 $ unM1 m1 :: t)
+      , gOmitField targs (unM1 m1)
       = mempty
 
       | otherwise =
         let key   = Key.fromString $ fieldLabelModifier opts (selName m1)
             value = gToJSON opts targs (unM1 m1)
          in key `pair` value
-    {-# INLINE recordToPairs #-}
-
-instance ( Selector s
-         , GToJSON' enc One (Rec1 f)
-         , KeyValuePair enc pairs
-         , ToJSON1 f
-         ) => RecordToPairs enc pairs One (S1 s (Rec1 f))
-  where
-    recordToPairs opts targs@(To1Args o _ _) m1
-      | omitNothingFields opts
-      , liftOmitField o $ unRec1 $ unM1 m1
-      = mempty
-
-      | otherwise =
-        let key   = Key.fromString $ fieldLabelModifier opts (selName m1)
-            value = gToJSON opts targs (unM1 m1)
-            in key `pair` value
-    {-# INLINE recordToPairs #-}
-
-instance ( Selector s
-         , GToJSON' enc One Par1
-         , KeyValuePair enc pairs
-         ) => RecordToPairs enc pairs One (S1 s Par1)
-  where
-    recordToPairs opts targs@(To1Args o _ _) m1
-      | omitNothingFields opts
-      , o (unPar1 (unM1 m1))
-      = mempty
-
-      | otherwise =
-        let key   = Key.fromString $ fieldLabelModifier opts (selName m1)
-            value = gToJSON opts targs (unM1 m1)
-          in key `pair` value
     {-# INLINE recordToPairs #-}
 
 --------------------------------------------------------------------------------

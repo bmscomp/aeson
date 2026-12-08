@@ -67,6 +67,7 @@ import Regression.Issue571
 import Regression.Issue687
 import Regression.Issue967
 import Regression.Issue1030
+import Regression.Issue1059
 import Regression.Issue1138
 import Regression.Issue1198
 import UnitTests.OmitNothingFieldsNote
@@ -602,6 +603,7 @@ tests = testGroup "unit" [
   , issue687
   , issue967
   , issue1030
+  , issue1059
   , issue1138
   , issue1198
   , keyMapInsertWithTests
