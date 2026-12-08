@@ -115,6 +115,7 @@ import Data.Text (Text)
 import Data.These (These (..))
 import Data.Type.Coercion (Coercion (..))
 import Text.Read (Read (..), Lexeme(..), readListPrecDefault, prec, lexP, parens)
+import Unsafe.Coerce (unsafeCoerce)
 
 import qualified Data.Aeson.Key as Key
 import qualified Data.Foldable as F
@@ -576,24 +577,48 @@ alignWithKey :: (Key -> These a b -> c) -> KeyMap a -> KeyMap b -> KeyMap c
 alignWithKey f (KeyMap x) (KeyMap y) = KeyMap (SAI.ialignWith f x y)
 
 -- | Convert a 'KeyMap' to a @'HashMap' 'Text'@.
-toHashMapText :: KeyMap v -> HashMap Text  v
+toHashMapText :: KeyMap v -> HashMap Text v
+#ifdef USE_ORDEREDMAP
 toHashMapText = H.fromList . L.map (first Key.toText) . toList
+#else
+-- Safe because 'Key' is a newtype around 'Text' with identical 'Eq' and 'Hashable' instances.
+toHashMapText = unsafeCoerce
+{-# INLINE toHashMapText #-}
+#endif
 
--- | Convert a @'HashMap' 'Text'@to a 'KeyMap'.
+-- | Convert a @'HashMap' 'Text'@ to a 'KeyMap'.
 fromHashMapText :: HashMap Text v -> KeyMap v
+#ifdef USE_ORDEREDMAP
 fromHashMapText = fromList . L.map (first Key.fromText) . H.toList
+#else
+-- Safe because 'Key' is a newtype around 'Text' with identical 'Eq' and 'Hashable' instances.
+fromHashMapText = unsafeCoerce
+{-# INLINE fromHashMapText #-}
+#endif
 
 -- | Convert a 'KeyMap' to a @'Map' 'Text'@.
 --
 -- @since 2.0.2.0
 toMapText :: KeyMap v -> Map Text v
+#ifdef USE_ORDEREDMAP
+-- Safe because 'Key' is a newtype around 'Text' with identical 'Eq' and 'Ord' instances.
+toMapText = unsafeCoerce
+{-# INLINE toMapText #-}
+#else
 toMapText = M.fromList . L.map (first Key.toText) . toList
+#endif
 
--- | Convert a @'Map' 'Text'@to a 'KeyMap'.
+-- | Convert a @'Map' 'Text'@ to a 'KeyMap'.
 --
 -- @since 2.0.2.0
 fromMapText :: Map Text v -> KeyMap v
+#ifdef USE_ORDEREDMAP
+-- Safe because 'Key' is a newtype around 'Text' with identical 'Eq' and 'Ord' instances.
+fromMapText = unsafeCoerce
+{-# INLINE fromMapText #-}
+#else
 fromMapText = fromList . L.map (first Key.fromText) . M.toList
+#endif
 
 -------------------------------------------------------------------------------
 -- Instances

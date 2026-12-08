@@ -44,6 +44,7 @@ import Data.Kind (Type)
 import Data.List (isSuffixOf)
 import Data.Scientific (Scientific, scientific)
 import Data.String (IsString, fromString)
+import Data.Text (Text)
 import GHC.Generics (Generic)
 #if __GLASGOW_HASKELL__ >= 806
 import GHC.Generics.Generically (Generically (..))
@@ -52,9 +53,14 @@ import Instances ()
 import Numeric.Natural (Natural)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertFailure, assertEqual, testCase)
+import Test.Tasty.QuickCheck (testProperty)
 import Text.Printf (printf)
+import qualified Data.Aeson.Key as Key
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Base16.Lazy as LBase16
 import qualified Data.ByteString.Lazy.Char8 as L
+import qualified Data.HashMap.Strict as HM
+import qualified Data.Map.Strict as M
 import qualified Data.Text.Lazy as LT
 import qualified Data.Text.Lazy.Builder as TLB
 import qualified Data.Text.Lazy.Encoding as LT
@@ -556,6 +562,22 @@ veryBigExponentKey = do
     (Left ("Error in $['" ++ smallKey ++ "']: parsing Fixed failed, Scientific notation with exponent too small"))
     (eitherDecode (mkObj smallKey) :: Either String (HashMap Nano Value))
 
+keyMapTextConversions :: TestTree
+keyMapTextConversions = testGroup "KeyMap text conversions (#1086)"
+  [ testProperty "toMapText / fromMapText" $ \(kvs :: [(Text, Int)]) ->
+      let m  = M.fromList kvs
+          km = KM.fromMapText m
+          m' = KM.toMapText km
+          ref = M.fromList [(Key.toText k, v) | (k, v) <- KM.toList km]
+      in M.valid m' && m' == m && m' == ref && KM.fromList [(Key.fromText k, v) | (k, v) <- kvs] == km
+  , testProperty "toHashMapText / fromHashMapText" $ \(kvs :: [(Text, Int)]) ->
+      let hm  = HM.fromList kvs
+          km  = KM.fromHashMapText hm
+          hm' = KM.toHashMapText km
+          ref = HM.fromList [(Key.toText k, v) | (k, v) <- KM.toList km]
+      in hm' == hm && hm' == ref && KM.fromList [(Key.fromText k, v) | (k, v) <- kvs] == km
+  ]
+
 -------------------------------------------------------------------------------
 -- Tests trees
 -------------------------------------------------------------------------------
@@ -613,6 +635,7 @@ tests = testGroup "unit" [
   , testCase "Big natural key decoding" bigNaturalKeyDecoding
   , testCase "Very big exponent" veryBigExponent
   , testCase "Very big exponent (FromJSONKey)" veryBigExponentKey
+  , keyMapTextConversions
   , testGroup "QQ.Simple"
     [ testCase "example" $
       assertEqual "" (object ["foo" .= True]) [aesonQQ| {"foo": true } |]

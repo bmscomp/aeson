@@ -81,6 +81,9 @@ instance Show Key where
 instance Data.String.IsString Key where
     fromString = fromString
 
+-- Note: Data.Aeson.KeyMap relies on Eq, Ord, and Hashable for Key being
+-- representationally identical to Text (for unsafeCoerce in toMapText/fromMapText
+-- and toHashMapText/fromHashMapText).
 deriving newtype instance Eq Key
 deriving newtype instance Ord Key
 deriving newtype instance Hashable Key
