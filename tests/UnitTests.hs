@@ -57,10 +57,12 @@ import Test.Tasty.QuickCheck (testProperty)
 import Text.Printf (printf)
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16.Lazy as LBase16
 import qualified Data.ByteString.Lazy.Char8 as L
 import qualified Data.HashMap.Strict as HM
 import qualified Data.Map.Strict as M
+import qualified Data.Text as T
 import qualified Data.Text.Lazy as LT
 import qualified Data.Text.Lazy.Builder as TLB
 import qualified Data.Text.Lazy.Encoding as LT
@@ -562,6 +564,35 @@ veryBigExponentKey = do
     (Left ("Error in $['" ++ smallKey ++ "']: parsing Fixed failed, Scientific notation with exponent too small"))
     (eitherDecode (mkObj smallKey) :: Either String (HashMap Nano Value))
 
+bomErrorMessages :: Assertion
+bomErrorMessages = do
+  let utf8Bom = BS.pack [0xef, 0xbb, 0xbf, 0x7b, 0x7d]
+      utf16BeBom = BS.pack [0xfe, 0xff, 0x00, 0x7b, 0x00, 0x7d]
+      utf16LeBom = BS.pack [0xff, 0xfe, 0x7b, 0x00, 0x7d, 0x00]
+      utf32BeBom = BS.pack [0x00, 0x00, 0xfe, 0xff]
+      utf32LeBom = BS.pack [0xff, 0xfe, 0x00, 0x00]
+  assertEqual "UTF-8 BOM (strict BS)"
+    (Left "Unexpected UTF-8 BOM (byte order mark), expecting JSON value" :: Either String Value)
+    (eitherDecodeStrict utf8Bom)
+  assertEqual "UTF-8 BOM (lazy BS)"
+    (Left "Unexpected UTF-8 BOM (byte order mark), expecting JSON value" :: Either String Value)
+    (eitherDecode (L.fromStrict utf8Bom))
+  assertEqual "UTF-16BE BOM (strict BS)"
+    (Left "Unexpected UTF-16BE BOM (byte order mark), expecting JSON value" :: Either String Value)
+    (eitherDecodeStrict utf16BeBom)
+  assertEqual "UTF-16LE BOM (strict BS)"
+    (Left "Unexpected UTF-16LE BOM (byte order mark), expecting JSON value" :: Either String Value)
+    (eitherDecodeStrict utf16LeBom)
+  assertEqual "UTF-32BE BOM (strict BS)"
+    (Left "Unexpected UTF-32BE BOM (byte order mark), expecting JSON value" :: Either String Value)
+    (eitherDecodeStrict utf32BeBom)
+  assertEqual "UTF-32LE BOM (strict BS)"
+    (Left "Unexpected UTF-32LE BOM (byte order mark), expecting JSON value" :: Either String Value)
+    (eitherDecodeStrict utf32LeBom)
+  assertEqual "U+FEFF BOM (strict Text)"
+    (Left "Unexpected BOM (byte order mark, U+FEFF), expecting JSON value" :: Either String Value)
+    (eitherDecodeStrictText (T.pack "\xfeff{}"))
+
 keyMapTextConversions :: TestTree
 keyMapTextConversions = testGroup "KeyMap text conversions (#1086)"
   [ testProperty "toMapText / fromMapText" $ \(kvs :: [(Text, Int)]) ->
@@ -635,6 +666,7 @@ tests = testGroup "unit" [
   , testCase "Big natural key decoding" bigNaturalKeyDecoding
   , testCase "Very big exponent" veryBigExponent
   , testCase "Very big exponent (FromJSONKey)" veryBigExponentKey
+  , testCase "BOM error messages (#1082)" bomErrorMessages
   , keyMapTextConversions
   , testGroup "QQ.Simple"
     [ testCase "example" $

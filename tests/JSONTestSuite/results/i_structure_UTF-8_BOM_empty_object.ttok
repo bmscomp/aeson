@@ -1,1 +1,1 @@
-TkErr "Unexpected \"\\65279{}\", expecting JSON value"
+TkErr "Unexpected BOM (byte order mark, U+FEFF), expecting JSON value"

@@ -30,7 +30,14 @@ import           Data.Aeson.Internal.Unescape (unescapeText)
 -- @since 2.1.2.0
 --
 bsToTokens :: ByteString -> Tokens ByteString String
-bsToTokens bs0 = goT bs0 id where
+bsToTokens bs0 = case BS.uncons bs0 of
+    Just (0xef, bs1) | BS.isPrefixOf "\xbb\xbf" bs1     -> tkErr "Unexpected UTF-8 BOM (byte order mark), expecting JSON value"
+    Just (0x00, bs1) | BS.isPrefixOf "\x00\xfe\xff" bs1 -> tkErr "Unexpected UTF-32BE BOM (byte order mark), expecting JSON value"
+    Just (0xfe, bs1) | BS.isPrefixOf "\xff" bs1         -> tkErr "Unexpected UTF-16BE BOM (byte order mark), expecting JSON value"
+    Just (0xff, bs1) | BS.isPrefixOf "\xfe\x00\x00" bs1 -> tkErr "Unexpected UTF-32LE BOM (byte order mark), expecting JSON value"
+                     | BS.isPrefixOf "\xfe" bs1         -> tkErr "Unexpected UTF-16LE BOM (byte order mark), expecting JSON value"
+    _                                                   -> goT bs0 id
+  where
     goT :: Parser Tokens k
     goT (skipSpace -> bs) k = case BS.uncons bs of
         Nothing         -> tkErr "Unexpected end-of-input, expecting JSON value"

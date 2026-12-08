@@ -41,7 +41,10 @@ type Point = Word16
 -- @since 2.2.1.0
 --
 textToTokens :: Text -> Tokens Text String
-textToTokens bs0 = goT bs0 id where
+textToTokens bs0 = case T.uncons bs0 of
+    Just ('\xfeff', _) -> tkErr "Unexpected BOM (byte order mark, U+FEFF), expecting JSON value"
+    _                  -> goT bs0 id
+  where
     goT :: Parser Tokens k
     goT (skipSpace -> bs) k = case unconsPoint bs of
         Nothing         -> tkErr "Unexpected end-of-input, expecting JSON value"
